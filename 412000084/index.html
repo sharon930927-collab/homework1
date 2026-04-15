@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>幻境召喚 — 抽卡系統</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Noto+Serif+TC:wght@400;700&display=swap');
+
+  :root {
+    --bg:       #0a0812;
+    --bg2:      #110f1e;
+    --panel:    #16132a;
+    --border:   #2e2854;
+    --text:     #e8e0ff;
+    --muted:    #7a6fa8;
+
+    --ssr-gold:   #f5c842;
+    --ssr-glow:   #f5c84255;
+    --sr-purple:  #b87fff;
+    --sr-glow:    #b87fff44;
+    --r-blue:     #5ab4ff;
+    --r-glow:     #5ab4ff33;
+    --n-gray:     #8899aa;
+    --n-glow:     #8899aa22;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 4rem;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% 0%, #1e1040 0%, transparent 70%),
+      url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* ── HEADER ── */
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+  header h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    background: linear-gradient(135deg, #f5c842 0%, #fff8dc 50%, #b87fff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 0.4rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .stat {
+    background: var(--panel);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 0.55rem 1.1rem;
+    text-align: center;
+    min-width: 90px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); letter-spacing: 0.1em; }
+  .stat-val   { font-size: 1.4rem; font-weight: 700; color: var(--text); font-family: 'Cinzel', serif; }
+
+  /* ── PITY BAR ── */
+  .pity-wrap {
+    width: 100%;
+    max-width: 640px;
+    margin-bottom: 1.5rem;
+  }
+  .pity-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    letter-spacing: 0.08em;
+  }
+  .pity-track {
+    height: 5px;
+    background: var(--panel);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 0.5px solid var(--border);
+  }
+  .pity-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #7a5af8, #f5c842);
+    border-radius: 99px;
+    transition: width 0.5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── BUTTONS ── */
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    font-family: 'Cinzel', serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 0.7rem 1.8rem;
+    border-radius: 8px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .btn-single {
+    background: linear-gradient(135deg, #1e1a38, #2a2050);
+    border-color: var(--sr-purple);
+    color: var(--sr-purple);
+    box-shadow: 0 0 12px var(--sr-glow);
+  }
+  .btn-single:hover {
+    background: linear-gradient(135deg, #2a2450, #38308a);
+    box-shadow: 0 0 22px var(--sr-glow);
+    transform: translateY(-1px);
+  }
+  .btn-ten {
+    background: linear-gradient(135deg, #2a1e00, #4a3500);
+    border-color: var(--ssr-gold);
+    color: var(--ssr-gold);
+    box-shadow: 0 0 12px var(--ssr-glow);
+  }
+  .btn-ten:hover {
+    background: linear-gradient(135deg, #3a2900, #664d00);
+    box-shadow: 0 0 28px var(--ssr-glow);
+    transform: translateY(-1px);
+  }
+  .btn-reset {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 0.7rem 1rem;
+  }
+  .btn-reset:hover { border-color: var(--muted); color: var(--text); }
+  .btn:active { transform: scale(0.97) translateY(0); }
+
+  /* ── CARD GRID ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 640px;
+    min-height: 200px;
+  }
+
+  /* ── CARD ── */
+  .card {
+    aspect-ratio: 3/4;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    transition: transform 0.25s;
+    animation: cardReveal 0.4s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .card:hover { transform: translateY(-4px) scale(1.03); }
+
+  @keyframes cardReveal {
+    from { opacity: 0; transform: scale(0.6) rotateY(40deg); }
+    to   { opacity: 1; transform: scale(1) rotateY(0deg); }
+  }
+
+  .card img {
+    width: 100%;
+    flex: 1;
+    object-fit: cover;
+    display: block;
+    /* placeholder tint when image missing */
+    background: var(--bg2);
+    min-height: 0;
+  }
+
+  /* fallback art when img fails */
+  .card img::after {
+    content: attr(alt);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    background: var(--bg2);
+    color: var(--muted);
+  }
+
+  .card-footer {
+    padding: 4px 6px 5px;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+  }
+  .card-rarity {
+    font-family: 'Cinzel', serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+  }
+  .card-name {
+    font-size: 9px;
+    color: rgba(255,255,255,0.85);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+
+  /* ── RARITY STYLES ── */
+  .ssr {
+    border-color: var(--ssr-gold);
+    box-shadow: 0 0 16px var(--ssr-glow), inset 0 0 20px rgba(245,200,66,0.06);
+  }
+  .ssr .card-footer { background: rgba(30,20,0,0.9); }
+  .ssr .card-rarity { color: var(--ssr-gold); }
+  .ssr::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(245,200,66,0.12) 0%, transparent 40%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .sr {
+    border-color: var(--sr-purple);
+    box-shadow: 0 0 14px var(--sr-glow), inset 0 0 16px rgba(184,127,255,0.05);
+  }
+  .sr .card-footer { background: rgba(20,14,36,0.9); }
+  .sr .card-rarity { color: var(--sr-purple); }
+
+  .r {
+    border-color: var(--r-blue);
+    box-shadow: 0 0 10px var(--r-glow);
+  }
+  .r .card-footer { background: rgba(10,18,30,0.9); }
+  .r .card-rarity { color: var(--r-blue); }
+
+  .n {
+    border-color: #334;
+    box-shadow: none;
+  }
+  .n .card-footer { background: rgba(14,14,20,0.9); }
+  .n .card-rarity { color: var(--n-gray); }
+
+  /* ── EMPTY SLOT ── */
+  .card-empty {
+    aspect-ratio: 3/4;
+    border-radius: 10px;
+    border: 1px dashed #2a2840;
+    opacity: 0.35;
+  }
+
+  /* ── SUMMARY ── */
+  #summary {
+    margin-top: 1rem;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 20px;
+    letter-spacing: 0.06em;
+    transition: color 0.3s;
+  }
+  #summary.has-ssr { color: var(--ssr-gold); }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-top: 1.5rem;
+    border-top: 0.5px solid var(--border);
+    width: 100%;
+    max-width: 640px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid;
+  }
+  .dot-ssr { border-color: var(--ssr-gold); background: var(--ssr-glow); }
+  .dot-sr  { border-color: var(--sr-purple); background: var(--sr-glow); }
+  .dot-r   { border-color: var(--r-blue); background: var(--r-glow); }
+  .dot-n   { border-color: var(--n-gray); background: var(--n-glow); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 480px) {
+    .cards-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .btn { font-size: 0.82rem; padding: 0.65rem 1.2rem; }
+  }
+
+  /* ══════════════════════════════════════════
+     ── 背包區塊 (新增) ──
+  ══════════════════════════════════════════ */
+  .inventory-section {
+    width: 100%;
+    max-width: 640px;
+    margin-top: 2.5rem;
+  }
+
+  .inventory-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.8rem;
+    border-bottom: 0.5px solid var(--border);
+    margin-bottom: 1rem;
+  }
+
+  .inventory-title {
+    font-family: 'Cinzel', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    background: linear-gradient(90deg, var(--sr-purple), var(--ssr-gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .inventory-count {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .inventory-count span {
+    font-family: 'Cinzel', serif;
+    color: var(--text);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  /* 背包容器：flex + wrap，縮圖排列 */
+  .inventory-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 60px;
+  }
+
+  /* 背包裡的縮圖卡片 */
+  .inv-card {
+    width: 70px;
+    height: 95px;
+    border-radius: 7px;
+    border: 2px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    animation: invCardIn 0.3s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .inv-card:hover {
+    transform: translateY(-3px) scale(1.06);
+    z-index: 2;
+  }
+
+  @keyframes invCardIn {
+    from { opacity: 0; transform: scale(0.5); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .inv-card img {
+    width: 100%;
+    flex: 1;
+    object-fit: cover;
+    display: block;
+    background: var(--bg2);
+    min-height: 0;
+  }
+
+  .inv-card-footer {
+    padding: 2px 3px 3px;
+    text-align: center;
+  }
+  .inv-card-rarity {
+    font-family: 'Cinzel', serif;
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .inv-card-name {
+    font-size: 6.5px;
+    color: rgba(255,255,255,0.8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 套用稀有度樣式 */
+  .inv-card.ssr {
+    border-color: var(--ssr-gold);
+    box-shadow: 0 0 10px var(--ssr-glow);
+  }
+  .inv-card.ssr .inv-card-footer { background: rgba(30,20,0,0.9); }
+  .inv-card.ssr .inv-card-rarity { color: var(--ssr-gold); }
+
+  .inv-card.sr {
+    border-color: var(--sr-purple);
+    box-shadow: 0 0 8px var(--sr-glow);
+  }
+  .inv-card.sr .inv-card-footer { background: rgba(20,14,36,0.9); }
+  .inv-card.sr .inv-card-rarity { color: var(--sr-purple); }
+
+  .inv-card.r {
+    border-color: var(--r-blue);
+    box-shadow: 0 0 6px var(--r-glow);
+  }
+  .inv-card.r .inv-card-footer { background: rgba(10,18,30,0.9); }
+  .inv-card.r .inv-card-rarity { color: var(--r-blue); }
+
+  .inv-card.n {
+    border-color: #334;
+  }
+  .inv-card.n .inv-card-footer { background: rgba(14,14,20,0.9); }
+  .inv-card.n .inv-card-rarity { color: var(--n-gray); }
+
+  /* 背包空白提示 */
+  .inventory-empty {
+    width: 100%;
+    text-align: center;
+    padding: 1.5rem 0;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    border: 1px dashed #2a2840;
+    border-radius: 10px;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>幻境召喚</h1>
+  <p>Fantasy Gacha System</p>
+</header>
+
+<div class="stats-bar">
+  <div class="stat">
+    <div class="stat-label">總抽數</div>
+    <div class="stat-val" id="statTotal">0</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">SSR</div>
+    <div class="stat-val" id="statSSR">0</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">SR</div>
+    <div class="stat-val" id="statSR">0</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">SSR 率</div>
+    <div class="stat-val" id="statRate">—</div>
+  </div>
+</div>
+
+<div class="pity-wrap">
+  <div class="pity-meta">
+    <span>保底進度（90 抽必出 SSR）</span>
+    <span id="pityText">0 / 90</span>
+  </div>
+  <div class="pity-track">
+    <div class="pity-fill" id="pityFill" style="width: 0%"></div>
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-single" onclick="doPull(1)">單抽</button>
+  <button class="btn btn-ten"    onclick="doPull(10)">十連抽</button>
+  <button class="btn btn-reset"  onclick="resetAll()">重置</button>
+</div>
+
+<div class="cards-grid" id="cardsGrid"></div>
+<div id="summary"></div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot dot-ssr"></div>SSR 2%</div>
+  <div class="legend-item"><div class="legend-dot dot-sr"></div>SR 15%</div>
+  <div class="legend-item"><div class="legend-dot dot-r"></div>R 33%</div>
+  <div class="legend-item"><div class="legend-dot dot-n"></div>N 50%</div>
+</div>
+
+<!-- ════════════════════════════════════════
+     背包區塊 (新增)
+════════════════════════════════════════ -->
+<div class="inventory-section">
+  <div class="inventory-header">
+    <div class="inventory-title">我的卡片盒</div>
+    <div class="inventory-count">持有 <span id="invCount">0</span> 張</div>
+  </div>
+  <div id="inventory-display" class="inventory-container">
+    <div class="inventory-empty">尚無卡片 — 開始抽卡來收集吧！</div>
+  </div>
+</div>
+
+<script>
+  // ─────────────────────────────────────────
+  //  卡池資料 (機率加總 = 100)
+  //  img 路徑：把圖片放進 img/ 資料夾後即可顯示
+  // ─────────────────────────────────────────
+  const cardData = [
+    // SSR 等級（總機率 2%）
+    { id: 1,  rarity: "SSR", name: "闇黑龍",    img: "img/ssr_1.png", className: "ssr", chance: 1 },
+    { id: 2,  rarity: "SSR", name: "光之守護者", img: "img/ssr_2.png", className: "ssr", chance: 1 },
+
+    // SR 等級（總機率 15%）
+    { id: 3,  rarity: "SR",  name: "闇影刺客",   img: "img/sr_1.png",  className: "sr",  chance: 7 },
+    { id: 4,  rarity: "SR",  name: "銀翼弓箭手", img: "img/sr_2.png",  className: "sr",  chance: 8 },
+
+    // R 等級（總機率 33%）
+    { id: 5,  rarity: "R",   name: "火焰騎士",   img: "img/r_1.png",   className: "r",   chance: 11 },
+    { id: 6,  rarity: "R",   name: "冰霜女巫",   img: "img/r_2.png",   className: "r",   chance: 11 },
+    { id: 7,  rarity: "R",   name: "大地召喚師", img: "img/r_3.png",   className: "r",   chance: 11 },
+
+    // N 等級（總機率 50%）
+    { id: 8,  rarity: "N",   name: "村莊衛兵",   img: "img/n_1.png",   className: "n",   chance: 13 },
+    { id: 9,  rarity: "N",   name: "流浪商人",   img: "img/n_2.png",   className: "n",   chance: 12 },
+    { id: 10, rarity: "N",   name: "小鎮藥師",   img: "img/n_3.png",   className: "n",   chance: 13 },
+    { id: 11, rarity: "N",   name: "見習法師",   img: "img/n_4.png",   className: "n",   chance: 12 },
+  ];
+  // 驗證：1+1+7+8+11+11+11+13+12+13+12 = 100 ✓
+
+  // ─────────────────────────────────────────
+  //  狀態
+  // ─────────────────────────────────────────
+  let totalPulls = 0;
+  let ssrCount   = 0;
+  let srCount    = 0;
+  let pityCount  = 0;   // 距上次 SSR 的抽數
+
+  // ══════════════════════════════
+  //  玩家背包（新增）
+  // ══════════════════════════════
+  let inventory = [];
+
+  // ─────────────────────────────────────────
+  //  核心函數：隨機取得一張卡
+  // ─────────────────────────────────────────
+  function getRandomCard() {
+    const roll = Math.random() * 100;
+    let cumulative = 0;
+    for (const card of cardData) {
+      cumulative += card.chance;
+      if (roll < cumulative) return card;
+    }
+    return cardData[cardData.length - 1];
+  }
+
+  // ─────────────────────────────────────────
+  //  渲染一張卡片 HTML（主顯示區，原有）
+  // ─────────────────────────────────────────
+  function renderCard(card, delay) {
+    const slot = document.createElement("div");
+    slot.className = `card ${card.className}`;
+    slot.style.animationDelay = `${delay}ms`;
+    slot.innerHTML = `
+      <img src="${card.img}" alt="${card.name}" onerror="this.style.opacity='0.3'">
+      <div class="card-footer">
+        <div class="card-rarity">${card.rarity}</div>
+        <div class="card-name">${card.name}</div>
+      </div>
+    `;
+    return slot;
+  }
+
+  // ══════════════════════════════
+  //  背包顯示更新（新增）
+  // ══════════════════════════════
+  function updateInventoryUI() {
+    const container = document.getElementById("inventory-display");
+    const countEl   = document.getElementById("invCount");
+
+    // 更新計數
+    countEl.textContent = inventory.length;
+
+    // 清空並重新渲染
+    container.innerHTML = "";
+
+    if (inventory.length === 0) {
+      container.innerHTML = '<div class="inventory-empty">尚無卡片 — 開始抽卡來收集吧！</div>';
+      return;
+    }
+
+    // 遍歷整個 inventory 陣列，逐張渲染縮圖
+    inventory.forEach((card, index) => {
+      const invSlot = document.createElement("div");
+      invSlot.className = `inv-card ${card.className}`;
+      // 越新的卡動畫延遲越短，只讓最後幾張有入場動畫感
+      const isNew = index >= inventory.length - 10;
+      invSlot.style.animationDelay = isNew ? `${(index - (inventory.length - 10)) * 40}ms` : "0ms";
+      invSlot.innerHTML = `
+        <img src="${card.img}" alt="${card.name}" onerror="this.style.opacity='0.3'">
+        <div class="inv-card-footer">
+          <div class="inv-card-rarity">${card.rarity}</div>
+          <div class="inv-card-name">${card.name}</div>
+        </div>
+      `;
+      container.appendChild(invSlot);
+    });
+  }
+
+  // ─────────────────────────────────────────
+  //  抽卡主函數
+  // ─────────────────────────────────────────
+  function doPull(n) {
+    const grid    = document.getElementById("cardsGrid");
+    const summary = document.getElementById("summary");
+    grid.innerHTML = "";
+    summary.className = "";
+
+    const results = [];
+
+    for (let i = 0; i < n; i++) {
+      pityCount++;
+
+      let card;
+      // 保底：第 90 抽必出 SSR
+      if (pityCount >= 90) {
+        card = cardData.find(c => c.rarity === "SSR");
+        pityCount = 0;
+      } else {
+        card = getRandomCard();
+        if (card.rarity === "SSR") pityCount = 0;
+      }
+
+      results.push(card);
+
+      // ══ 推入背包（新增）══
+      inventory.push(card);
+    }
+
+    // 更新統計
+    totalPulls += n;
+    const gotSSR = results.filter(c => c.rarity === "SSR").length;
+    const gotSR  = results.filter(c => c.rarity === "SR").length;
+    ssrCount += gotSSR;
+    srCount  += gotSR;
+
+    // 渲染主顯示區卡片
+    results.forEach((card, i) => {
+      grid.appendChild(renderCard(card, i * 70));
+    });
+
+    // 單抽時補空格佔位，讓版面對齊
+    if (n === 1) {
+      for (let i = 0; i < 9; i++) {
+        const empty = document.createElement("div");
+        empty.className = "card-empty";
+        grid.appendChild(empty);
+      }
+    }
+
+    // 摘要訊息
+    const parts = [];
+    if (gotSSR > 0) { parts.push(`✦ 獲得 ${gotSSR} 張 SSR！`); summary.className = "has-ssr"; }
+    if (gotSR  > 0) parts.push(`獲得 ${gotSR} 張 SR`);
+    summary.textContent = parts.length ? parts.join("　") : (n === 1 ? "繼續加油！" : "");
+
+    updateUI();
+
+    // ══ 更新背包 UI（新增）══
+    updateInventoryUI();
+  }
+
+  // ─────────────────────────────────────────
+  //  更新數據顯示
+  // ─────────────────────────────────────────
+  function updateUI() {
+    document.getElementById("statTotal").textContent = totalPulls;
+    document.getElementById("statSSR").textContent   = ssrCount;
+    document.getElementById("statSR").textContent    = srCount;
+    document.getElementById("statRate").textContent  =
+      totalPulls > 0 ? (ssrCount / totalPulls * 100).toFixed(1) + "%" : "—";
+
+    document.getElementById("pityText").textContent = pityCount + " / 90";
+    document.getElementById("pityFill").style.width =
+      Math.min(pityCount / 90 * 100, 100) + "%";
+  }
+
+  // ─────────────────────────────────────────
+  //  重置（含背包清空）
+  // ─────────────────────────────────────────
+  function resetAll() {
+    totalPulls = ssrCount = srCount = pityCount = 0;
+    inventory  = [];   // 清空背包陣列（新增）
+    document.getElementById("cardsGrid").innerHTML = "";
+    document.getElementById("summary").textContent = "";
+    document.getElementById("summary").className   = "";
+    updateUI();
+    updateInventoryUI();   // 更新背包 UI（新增）
+  }
+
+  updateUI();
+  updateInventoryUI();   // 初始化背包 UI（新增）
+</script>
+</body>
+</html>
